@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #F8F7F4;
+    color: #18181B;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined minimal range slider */
+input[type='range'].editorial-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 9999px;
+  background: #DFDDD6;
+  outline: none;
+}
+
+input[type='range'].editorial-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #1B4332;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+input[type='range'].editorial-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type='range'].editorial-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #1B4332;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.25);
+  cursor: pointer;
+}

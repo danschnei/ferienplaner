@@ -1,0 +1,217 @@
+import { AppSettings, PlannedTrip, PlannerState, SavedShortlist } from '../types';
+import { DEFAULT_DESTINATIONS } from './destinations';
+
+const makeChecklist = (destId: string) => {
+  const dest = DEFAULT_DESTINATIONS.find((d) => d.id === destId);
+  return (dest?.defaultChecklist ?? []).map((text, idx) => ({
+    id: `${destId}-chk-${idx}`,
+    text,
+    done: false,
+  }));
+};
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  canton: 'GL', // Standardkanton: Kanton Glarus
+  annualBudgetChf: 6500,
+  annualVacationDays: 25,
+  defaultTravelers: 2,
+  defaultComfortLevel: 50,
+  fixedBudgetFilterChf: null,
+  hostName: 'Daniel',
+  years: [2027, 2028, 2029, 2030, 2031, 2032],
+};
+
+export const DEFAULT_TRIPS: PlannedTrip[] = [
+  // 2027
+  {
+    id: 'trip-2027-highlands',
+    destinationId: 'scottish-highlands',
+    year: 2027,
+    month: 5,
+    days: 6,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Ideal über Auffahrt/Pfingsten kombinieren – weniger Midges im Mai.',
+    checklist: makeChecklist('scottish-highlands'),
+  },
+  {
+    id: 'trip-2027-georgien',
+    destinationId: 'georgien',
+    year: 2027,
+    month: 9,
+    days: 7,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Weinernte in Kachetien & Kaukasus-Wanderungen.',
+    checklist: makeChecklist('georgien'),
+  },
+  {
+    id: 'trip-2027-thailand',
+    destinationId: 'thailand',
+    year: 2027,
+    month: 11,
+    days: 14,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Ende Nov / Anfang Dez – perfekter Übergang in die Trockenzeit.',
+    checklist: makeChecklist('thailand'),
+  },
+  // 2028
+  {
+    id: 'trip-2028-lappland',
+    destinationId: 'finnland-lappland',
+    year: 2028,
+    month: 2,
+    days: 5,
+    travelers: 2,
+    comfortLevel: 50,
+    variantId: 'winter',
+    manualVacationDays: null,
+    notes: 'Polarlichter, Blockhütte mit Sauna & Schneeschuh-Tour.',
+    checklist: makeChecklist('finnland-lappland'),
+  },
+  {
+    id: 'trip-2028-kanada',
+    destinationId: 'kanada-westen',
+    year: 2028,
+    month: 9,
+    days: 20,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Goldener Herbst in Banff, Jasper & Vancouver Island.',
+    checklist: makeChecklist('kanada-westen'),
+  },
+  {
+    id: 'trip-2028-balkan',
+    destinationId: 'balkan',
+    year: 2028,
+    month: 10,
+    days: 6,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Budgetfreundlicher Herbst-Kurztrip als Ausgleich zu Kanada.',
+    checklist: makeChecklist('balkan'),
+  },
+  // 2029
+  {
+    id: 'trip-2029-china',
+    destinationId: 'china',
+    year: 2029,
+    month: 4,
+    days: 19,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Frühling in Peking, Zhangjiajie, Guilin & Shanghai – Näfelser Fahrt / Ostern nutzen!',
+    checklist: makeChecklist('china'),
+  },
+  {
+    id: 'trip-2029-island',
+    destinationId: 'island',
+    year: 2029,
+    month: 9,
+    days: 9,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Ringstrasse Ende Aug / Anfang Sep mit ersten Polarlicht-Chancen.',
+    checklist: makeChecklist('island'),
+  },
+  // 2030
+  {
+    id: 'trip-2030-mexiko',
+    destinationId: 'mexiko',
+    year: 2030,
+    month: 4,
+    days: 14,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Yucatán, Cenoten & Maya-Kultur inkl. Ostern/Näfelser Fahrt.',
+    checklist: makeChecklist('mexiko'),
+  },
+  {
+    id: 'trip-2030-botswana',
+    destinationId: 'botswana',
+    year: 2030,
+    month: 9,
+    days: 13,
+    travelers: 2,
+    comfortLevel: 50,
+    variantId: 'selfdrive',
+    manualVacationDays: null,
+    notes: '4x4 Selbstfahrer durch Moremi & Chobe – früh buchen!',
+    checklist: makeChecklist('botswana'),
+  },
+  // 2031
+  {
+    id: 'trip-2031-argentinien',
+    destinationId: 'argentinien',
+    year: 2031,
+    month: 2,
+    days: 23,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Patagonien im Süd-Sommer + Iguazú & Buenos Aires.',
+    checklist: makeChecklist('argentinien'),
+  },
+  {
+    id: 'trip-2031-usa',
+    destinationId: 'usa-region',
+    year: 2031,
+    month: 10,
+    days: 12,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Südwesten Nationalparks oder Indian Summer Ostküste.',
+    checklist: makeChecklist('usa-region'),
+  },
+  // 2032
+  {
+    id: 'trip-2032-neuseeland',
+    destinationId: 'neuseeland',
+    year: 2032,
+    month: 2,
+    days: 26,
+    travelers: 2,
+    comfortLevel: 50,
+    manualVacationDays: null,
+    notes: 'Grosse Traumreise Nord- & Südinsel nach den neuseeländischen Schulferien.',
+    checklist: makeChecklist('neuseeland'),
+  },
+];
+
+export const DEFAULT_SHORTLISTS: SavedShortlist[] = [
+  {
+    id: 'sl-herbst-2027',
+    title: 'Herbstferien 2027 – Wohin soll es gehen?',
+    hostName: 'Daniel',
+    year: 2027,
+    travelers: 4,
+    comfortLevel: 50,
+    note: 'Lasst uns für September/Oktober 2027 eine 1-wöchige Reise auswählen! Spielt gerne am Budget-Regler und gebt euer Maximalbudget an.',
+    optionConfigs: [
+      { destinationId: 'georgien', month: 9, days: 7 },
+      { destinationId: 'scottish-highlands', month: 9, days: 6 },
+      { destinationId: 'balkan', month: 9, days: 6 },
+      { destinationId: 'island', month: 9, days: 8 },
+    ],
+    responses: [],
+    createdAt: '2026-12-18T16:00:00.000Z',
+  },
+];
+
+export const DEFAULT_STATE: PlannerState = {
+  version: 2,
+  settings: DEFAULT_SETTINGS,
+  destinations: DEFAULT_DESTINATIONS,
+  trips: DEFAULT_TRIPS,
+  shortlists: DEFAULT_SHORTLISTS,
+};
