@@ -102,14 +102,14 @@ export const FriendVoteView: React.FC<FriendVoteViewProps> = ({
       {/* Top Banner */}
       <header className="bg-gradient-to-r from-teal-700 to-emerald-700 px-4 py-6 text-white shadow-md">
         <div className="mx-auto max-w-5xl">
-          {onExitToHost && (
+          {isHostPreview && onExitToHost && (
             <button
               type="button"
               onClick={onExitToHost}
               className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              {isHostPreview ? 'Vorschau beenden (Zurück zum Planer)' : 'Eigenen Ferienplaner öffnen'}
+              Vorschau beenden (Zurück zur Admin-Konsole)
             </button>
           )}
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-100">

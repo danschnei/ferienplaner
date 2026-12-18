@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Wand2,
   Compass,
   CalendarRange,
   Sparkles,
@@ -8,8 +9,6 @@ import {
   Upload,
   CheckCircle2,
   Lock,
-  Globe,
-  ShieldCheck,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -25,6 +24,7 @@ import {
 import { DEFAULT_DESTINATIONS } from './data/destinations';
 import { DEFAULT_STATE, DEFAULT_TRIPS } from './data/defaultPlan';
 import { urlHashShareRepository } from './domain/shareRepository';
+import { TripAssistantView } from './components/TripAssistantView';
 import { GuidedTripBuilder } from './components/GuidedTripBuilder';
 import { YearPlanView } from './components/YearPlanView';
 import { HolidayOptimizer } from './components/HolidayOptimizer';
@@ -38,7 +38,7 @@ import { SWISS_CANTONS } from './data/swissHolidays';
 const STORAGE_KEY = 'ferienplaner_ch_state_v2';
 const ADMIN_UNLOCK_KEY = 'ferienplaner_admin_unlocked';
 
-type TabId = 'builder' | 'plan' | 'holidays' | 'compare';
+type TabId = 'assistant' | 'builder' | 'plan' | 'holidays' | 'compare';
 
 function isLocalEnvironment(): boolean {
   if (typeof window === 'undefined') return true;
@@ -46,7 +46,7 @@ function isLocalEnvironment(): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '';
 }
 
-function detectInitialAdminMode(): boolean {
+function detectInitialAdminAccess(): boolean {
   if (typeof window === 'undefined') return true;
   const params = new URLSearchParams(window.location.search);
   if (params.get('mode') === 'public') return false;
@@ -93,8 +93,8 @@ function loadInitialState(): PlannerState {
 
 export function App() {
   const [state, setState] = useState<PlannerState>(loadInitialState);
-  const [isAdminMode, setIsAdminMode] = useState<boolean>(detectInitialAdminMode);
-  const [activeTab, setActiveTab] = useState<TabId>('builder');
+  const [hasAdminAccess, setHasAdminAccess] = useState<boolean>(detectInitialAdminAccess);
+  const [activeTab, setActiveTab] = useState<TabId>('assistant');
   const [builderSeed, setBuilderSeed] = useState<{ year?: number; month?: number; key: number }>({
     key: 0,
   });
@@ -106,10 +106,6 @@ export function App() {
   // Modals
   const [detailTripId, setDetailTripId] = useState<string | null>(null);
   const [inviteTripId, setInviteTripId] = useState<string | null>(null);
-  const [draftInviteTrip, setDraftInviteTrip] = useState<{
-    trip: PlannedTrip;
-    dest: Destination;
-  } | null>(null);
 
   // Incoming public views (#share= or #invite=) & host previews
   const [incomingShare, setIncomingShare] = useState<FriendShortlistPayload | null>(null);
@@ -145,7 +141,8 @@ export function App() {
         const resp = urlHashShareRepository.parseRsvpInput(hash);
         if (resp) {
           importRsvpResponse(resp);
-          setIsAdminMode(true);
+          setHasAdminAccess(true);
+          localStorage.setItem(ADMIN_UNLOCK_KEY, '1');
           setActiveTab('plan');
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
         }
@@ -156,7 +153,8 @@ export function App() {
         const resp = urlHashShareRepository.parseFeedbackInput(hash);
         if (resp) {
           importShortlistFeedback(resp);
-          setIsAdminMode(true);
+          setHasAdminAccess(true);
+          localStorage.setItem(ADMIN_UNLOCK_KEY, '1');
           setActiveTab('compare');
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
         }
@@ -346,20 +344,20 @@ export function App() {
     e.target.value = '';
   };
 
-  // ================= DEDICATED PUBLIC GUEST VIEWS =================
+  // ================= DEDICATED SHARED-LINK GUEST VIEWS =================
   const activeInvite = previewInvite ?? incomingInvite;
   if (activeInvite) {
     return (
       <TripInviteView
         payload={activeInvite}
         isHostPreview={Boolean(previewInvite)}
-        onExit={() => {
-          setPreviewInvite(null);
-          setIncomingInvite(null);
-          if (window.location.hash.startsWith('#invite=')) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
-          }
-        }}
+        onExit={
+          previewInvite
+            ? () => {
+                setPreviewInvite(null);
+              }
+            : undefined
+        }
         onDirectSubmitPreview={(resp) => {
           importRsvpResponse(resp);
           setPreviewInvite(null);
@@ -375,13 +373,13 @@ export function App() {
       <FriendVoteView
         payload={activeShortlistPayload}
         isHostPreview={Boolean(previewShortlist)}
-        onExitToHost={() => {
-          setPreviewShortlist(null);
-          setIncomingShare(null);
-          if (window.location.hash.startsWith('#share=')) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
-          }
-        }}
+        onExitToHost={
+          previewShortlist
+            ? () => {
+                setPreviewShortlist(null);
+              }
+            : undefined
+        }
         onDirectSubmitPreview={(resp) => {
           importShortlistFeedback(resp);
           setPreviewShortlist(null);
@@ -391,17 +389,41 @@ export function App() {
     );
   }
 
+  // ================= INTERNET INVITE-ONLY GATE =================
+  // No public configurator from the internet: guests only interact via shared invite/survey links.
+  if (!hasAdminAccess) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8F7F4] px-4 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-[#E6E4DD] bg-white p-8 text-center shadow-2xs">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#1B4332] text-white">
+            <Lock className="h-5 w-5" />
+          </div>
+          <h1 className="mt-4 text-xl font-extrabold tracking-tight text-[#18181B]">
+            Privater Ferienplaner
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#57534E]">
+            Hier gibt es keine öffentliche Konfigurations-Seite. Wenn du zu einer Reise eingeladen
+            wurdest, öffne bitte direkt den persönlichen <strong>Einladungs-Link</strong>, den du
+            erhalten hast.
+          </p>
+          <p className="mt-5 text-[11px] text-[#8A867E]">
+            Über einen geteilten Link siehst du alle Reisedetails, kannst den Termin als
+            Kalenderdatei (.ics) speichern und direkt abstimmen.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   // Modal lookups
   const detailTrip = detailTripId ? state.trips.find((t) => t.id === detailTripId) : undefined;
   const detailDest = detailTrip
     ? state.destinations.find((d) => d.id === detailTrip.destinationId)
     : undefined;
 
-  const inviteTrip = inviteTripId
-    ? state.trips.find((t) => t.id === inviteTripId)
-    : draftInviteTrip?.trip;
+  const inviteTrip = inviteTripId ? state.trips.find((t) => t.id === inviteTripId) : undefined;
   const inviteDest = inviteTrip
-    ? state.destinations.find((d) => d.id === inviteTrip.destinationId) ?? draftInviteTrip?.dest
+    ? state.destinations.find((d) => d.id === inviteTrip.destinationId)
     : undefined;
 
   const activeShortlist =
@@ -426,168 +448,126 @@ export function App() {
             </div>
           </div>
 
-          {/* Right Controls: Clean Separation Public User View vs Private Admin Mode */}
+          {/* Right Controls: Backup / Restore */}
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                const next = !isAdminMode;
-                setIsAdminMode(next);
-                if (!next) {
-                  setActiveTab('builder');
-                  localStorage.removeItem(ADMIN_UNLOCK_KEY);
-                } else {
-                  localStorage.setItem(ADMIN_UNLOCK_KEY, '1');
-                }
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                isAdminMode
-                  ? 'border-[#1B4332]/30 bg-[#EDF3F0] text-[#1B4332]'
-                  : 'border-[#E6E4DD] bg-white text-[#57534E] hover:border-[#1B4332]'
-              }`}
-              title="Umschalten zwischen deinem privaten Admin-/Planungsbereich und der öffentlichen Benutzeransicht"
+              onClick={handleExportJson}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#57534E] hover:border-[#1B4332] hover:text-[#18181B]"
+              title="Backup exportieren"
             >
-              {isAdminMode ? (
-                <>
-                  <ShieldCheck className="h-3.5 w-3.5" /> Privat (Admin)
-                </>
-              ) : (
-                <>
-                  <Globe className="h-3.5 w-3.5" /> Benutzeransicht
-                </>
-              )}
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Backup</span>
             </button>
-
-            {isAdminMode && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleExportJson}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#57534E] hover:border-[#1B4332] hover:text-[#18181B]"
-                  title="Privates Backup exportieren"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Backup</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#57534E] hover:border-[#1B4332] hover:text-[#18181B]"
-                  title="Backup importieren"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json"
-                  onChange={handleImportJson}
-                  className="hidden"
-                />
-              </>
-            )}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#57534E] hover:border-[#1B4332] hover:text-[#18181B]"
+              title="Backup importieren"
+            >
+              <Upload className="h-3.5 w-3.5" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json"
+              onChange={handleImportJson}
+              className="hidden"
+            />
           </div>
         </div>
 
-        {/* Navigation Tabs — Public users only see User Tools; Admin sees Private Plan & Compare */}
+        {/* Navigation Tabs — Full Admin Console */}
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <nav className="-mb-px flex gap-2 overflow-x-auto sm:gap-5">
             {(
               [
-                { id: 'builder' as const, label: 'Reise planen', icon: Compass, publicOk: true },
+                { id: 'assistant' as const, label: 'Reise-Assistent', icon: Wand2 },
+                { id: 'builder' as const, label: 'Reise planen', icon: Compass },
                 {
                   id: 'plan' as const,
                   label: 'Mein Ferienplan',
                   icon: CalendarRange,
-                  publicOk: false,
                   badge: state.trips.length,
                 },
                 {
                   id: 'holidays' as const,
                   label: `Brückentage (${state.settings.canton})`,
                   icon: Sparkles,
-                  publicOk: true,
                 },
                 {
                   id: 'compare' as const,
                   label: 'Ziel-Vergleich',
                   icon: Scale,
-                  publicOk: false,
                 },
               ] as const
-            )
-              .filter((tab) => isAdminMode || tab.publicOk)
-              .map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition sm:text-sm ${
-                      active
-                        ? 'border-[#1B4332] text-[#18181B]'
-                        : 'border-transparent text-[#6B6A66] hover:text-[#18181B]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {tab.label}
-                    {'badge' in tab && tab.badge > 0 && (
-                      <span className="rounded-md bg-[#ECEAE3] px-1.5 py-0.5 text-[10px] font-bold text-[#57534E]">
-                        {tab.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition sm:text-sm ${
+                    active
+                      ? 'border-[#1B4332] text-[#18181B]'
+                      : 'border-transparent text-[#6B6A66] hover:text-[#18181B]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {tab.label}
+                  {'badge' in tab && tab.badge > 0 && (
+                    <span className="rounded-md bg-[#ECEAE3] px-1.5 py-0.5 text-[10px] font-bold text-[#57534E]">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
         </div>
       </header>
 
-      {/* Public View Banner when viewing as guest */}
-      {!isAdminMode && (
-        <div className="border-b border-[#E6E4DD] bg-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-[#6B6A66] sm:px-6">
-            <span className="inline-flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-[#1B4332]" />
-              <strong>Öffentliche Benutzeransicht:</strong> Deine private Jahresplanung und
-              Admin-Funktionen sind ausgeblendet.
-            </span>
-          </div>
-        </div>
-      )}
-
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        {activeTab === 'assistant' && (
+          <TripAssistantView
+            settings={state.settings}
+            destinations={state.destinations}
+            onSaveTripToPlan={saveNewTrip}
+            onCreateInviteFromDraft={(draftTrip) => {
+              // Save trip first so RSVP replies link cleanly back to it
+              setState((prev) => ({
+                ...prev,
+                trips: [...prev.trips, draftTrip],
+              }));
+              setInviteTripId(draftTrip.id);
+            }}
+          />
+        )}
+
         {activeTab === 'builder' && (
           <GuidedTripBuilder
             key={builderSeed.key}
             settings={state.settings}
             destinations={state.destinations}
-            isAdminMode={isAdminMode}
             initialYear={builderSeed.year}
             initialMonth={builderSeed.month}
             onSaveTripToPlan={saveNewTrip}
-            onCreateInviteFromDraft={(draftTrip, dest) => {
-              if (isAdminMode) {
-                // Save trip first so RSVP replies link cleanly back to it
-                setState((prev) => ({
-                  ...prev,
-                  trips: [...prev.trips, draftTrip],
-                }));
-                setInviteTripId(draftTrip.id);
-                setDraftInviteTrip(null);
-              } else {
-                setDraftInviteTrip({ trip: draftTrip, dest });
-                setInviteTripId(null);
-              }
+            onCreateInviteFromDraft={(draftTrip) => {
+              // Save trip first so RSVP replies link cleanly back to it
+              setState((prev) => ({
+                ...prev,
+                trips: [...prev.trips, draftTrip],
+              }));
+              setInviteTripId(draftTrip.id);
             }}
             onAddCustomDestination={addCustomDestination}
           />
         )}
 
-        {activeTab === 'plan' && isAdminMode && (
+        {activeTab === 'plan' && (
           <YearPlanView
             settings={state.settings}
             destinations={state.destinations}
@@ -598,7 +578,6 @@ export function App() {
             onOpenTripDetail={(trip) => setDetailTripId(trip.id)}
             onOpenTripInvite={(trip) => {
               setInviteTripId(trip.id);
-              setDraftInviteTrip(null);
             }}
             onStartNewTripForMonth={(year, month) => {
               setBuilderSeed({ year, month, key: Date.now() });
@@ -625,7 +604,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'compare' && isAdminMode && (
+        {activeTab === 'compare' && (
           <FriendShortlist
             settings={state.settings}
             destinations={state.destinations}
@@ -641,7 +620,7 @@ export function App() {
         )}
       </main>
 
-      {/* Single-Trip Private Invite Modal ("Hättest du Bock?") */}
+      {/* Single-Trip Private Invite Modal */}
       {inviteTrip && inviteDest && (
         <TripInviteModal
           trip={inviteTrip}
@@ -649,11 +628,9 @@ export function App() {
           hostName={state.settings.hostName}
           onClose={() => {
             setInviteTripId(null);
-            setDraftInviteTrip(null);
           }}
           onUpdateTrip={(updated) => {
-            if (inviteTripId) updateTrip(updated);
-            else if (draftInviteTrip) setDraftInviteTrip({ ...draftInviteTrip, trip: updated });
+            updateTrip(updated);
           }}
           onPreviewInvite={(pl) => {
             setPreviewInvite(pl);

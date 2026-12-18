@@ -10,8 +10,9 @@ import {
   Trash2,
   Download,
   UserCheck,
-  HelpCircle,
+  PencilLine,
   UserX,
+  CalendarPlus,
 } from 'lucide-react';
 import {
   Destination,
@@ -19,7 +20,8 @@ import {
   SingleTripInvitePayload,
   TripRsvpResponse,
 } from '../types';
-import { calculateTripBudget, formatChf } from '../domain/budgetEngine';
+import { calculateTripBudget, formatChf, formatRoughRangeChf } from '../domain/budgetEngine';
+import { downloadTripIcs } from '../domain/icsExport';
 import { urlHashShareRepository } from '../domain/shareRepository';
 import { MONTH_NAMES_DE } from '../data/swissHolidays';
 
@@ -59,6 +61,7 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
       year: trip.year,
       month: trip.month,
       days: trip.days,
+      startDate: trip.startDate,
       travelers: trip.travelers,
       comfortLevel: trip.comfortLevel,
       destination: {
@@ -87,6 +90,7 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
         extraCostChf: a.extraCostChf,
       })),
       accommodations: trip.accommodations ?? [],
+      savedFlights: trip.savedFlights ?? [],
     }),
     [trip, destination, hostName, inviteMessage]
   );
@@ -163,7 +167,7 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
     });
   };
 
-  const whatsAppText = `${inviteMessage}\n\n${destination.flag} ${destination.name} (${MONTH_NAMES_DE[trip.month - 1]} ${trip.year} · ${trip.days} Tage · ca. ${formatChf(budget.totalPerPerson)} p. P.)\n\nSchau dir den Plan an und sag mir kurz, ob du dabei wärst:\n${inviteUrl}`;
+  const whatsAppText = `${inviteMessage}\n\n${destination.flag} ${destination.name} (${MONTH_NAMES_DE[trip.month - 1]} ${trip.year} · ${trip.days} Tage · ${formatRoughRangeChf(budget.totalPerPerson)} p. P.)\n\nSchau dir die Reisedetails an, lade dir den Termin in den Kalender und sag kurz Bescheid:\n${inviteUrl}`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#18181B]/45 p-3 backdrop-blur-xs sm:p-6">
@@ -177,8 +181,8 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
                 Einzelne Reise teilen: {destination.name}
               </h2>
               <p className="text-xs text-[#6B6A66]">
-                {MONTH_NAMES_DE[trip.month - 1]} {trip.year} · {trip.days} Tage · ca.{' '}
-                {formatChf(budget.totalPerPerson)} p. P.
+                {MONTH_NAMES_DE[trip.month - 1]} {trip.year} · {trip.days} Tage ·{' '}
+                {formatRoughRangeChf(budget.totalPerPerson)} p. P.
               </p>
             </div>
           </div>
@@ -197,11 +201,24 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
           <div className="flex items-start gap-2.5 rounded-xl border border-[#DCE5DF] bg-[#EDF3F0]/60 px-3.5 py-2.5 text-xs text-[#1B4332]">
             <Lock className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              <strong>Privatsphäre geschützt:</strong> Freunde sehen über diesen Link{' '}
-              <em>ausschliesslich diese eine Reise</em> (Destination, Zeitraum, Aktivitäten &
-              Budget-Regler). Dein Jahresplan, andere Reisen und private Notizen bleiben nur bei
-              dir.
+              <strong>Nur Umfrage-Ansicht für Freunde:</strong> Über diesen Link sehen Freunde{' '}
+              <em>ausschliesslich diese eine Reise</em> (Details, grober Kostenrahmen &amp;
+              .ics-Kalenderdatei) und können per Umfrage antworten (<em>Ja, ich bin dabei</em> oder{' '}
+              <em>Ich habe noch Anpassungen</em>) – ohne Zugriff auf deine Admin-Konsole.
             </span>
+          </div>
+
+          {/* Optional exact start date for ICS calendar export */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3.5 py-2.5 text-xs">
+            <label className="font-semibold text-[#57534E]">
+              Exaktes Startdatum für Kalender-Export (.ics, optional):
+            </label>
+            <input
+              type="date"
+              value={trip.startDate ?? ''}
+              onChange={(e) => onUpdateTrip({ ...trip, startDate: e.target.value || undefined })}
+              className="rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1 text-xs font-semibold text-[#18181B]"
+            />
           </div>
 
           {/* Invite Message + Share Buttons */}
@@ -239,6 +256,30 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
               >
                 <Eye className="h-4 w-4" /> Als Freund testen
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadTripIcs({
+                    tripId: trip.id,
+                    destinationName: destination.name,
+                    destinationFlag: destination.flag,
+                    region: destination.region,
+                    year: trip.year,
+                    month: trip.month,
+                    days: trip.days,
+                    startDate: trip.startDate,
+                    travelers: trip.travelers,
+                    hostName,
+                    routeSummary: destination.routeSummary,
+                    activities: trip.selectedActivities,
+                    estimatedPerPersonChf: budget.totalPerPerson,
+                  })
+                }
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D8D5CC] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#18181B] hover:border-[#1B4332]"
+                title="Reise direkt als .ics Kalenderdatei herunterladen"
+              >
+                <CalendarPlus className="h-4 w-4 text-[#1B4332]" /> .ics
+              </button>
             </div>
           </div>
 
@@ -254,10 +295,10 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
                   {yesCount} Dabei
                 </span>
                 <span className="rounded-md bg-amber-50 px-2 py-0.5 text-amber-800">
-                  {maybeCount} Vielleicht
+                  {maybeCount} Anpassungen
                 </span>
                 <span className="rounded-md bg-[#F3F2EE] px-2 py-0.5 text-[#6B6A66]">
-                  {noCount} Nein
+                  {noCount} Nicht dabei
                 </span>
               </div>
             </div>
@@ -295,17 +336,17 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
                       <div className="flex items-center gap-2">
                         {r.status === 'yes' && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-[#EDF3F0] px-2 py-0.5 font-bold text-[#1B4332]">
-                            <UserCheck className="h-3.5 w-3.5" /> Bin dabei!
+                            <UserCheck className="h-3.5 w-3.5" /> Ja, dabei!
                           </span>
                         )}
                         {r.status === 'maybe' && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
-                            <HelpCircle className="h-3.5 w-3.5" /> Vielleicht
+                            <PencilLine className="h-3.5 w-3.5" /> Anpassungen
                           </span>
                         )}
                         {r.status === 'no' && (
                           <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 font-bold text-rose-700">
-                            <UserX className="h-3.5 w-3.5" /> Eher nicht
+                            <UserX className="h-3.5 w-3.5" /> Nicht dabei
                           </span>
                         )}
                         <span className="font-bold text-[#18181B]">{r.friendName}</span>
@@ -325,6 +366,18 @@ export const TripInviteModal: React.FC<TripInviteModalProps> = ({
                         </button>
                       </div>
                     </div>
+                    {r.adjustmentTopics && r.adjustmentTopics.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {r.adjustmentTopics.map((topic) => (
+                          <span
+                            key={topic}
+                            className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                          >
+                            {topic}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {r.comment && <p className="mt-1.5 italic text-[#57534E]">„{r.comment}“</p>}
                     {r.favoriteActivities.length > 0 && (
                       <p className="mt-1 text-[11px] text-[#6B6A66]">

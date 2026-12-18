@@ -1,12 +1,15 @@
-# Ferienplaner CH — Interaktives Reise- & Budget-Studio (0 CHF)
+# Ferienplaner CH — Private Admin-Konsole & Reise-Umfragen (0 CHF)
 
 Ruhige, aufgeräumte Web-App für die persönliche Reiseplanung ab der Schweiz (CHF), standardmässig konfiguriert für den **Kanton Glarus (GL)** inkl. Näfelser Fahrt, Pfingstmontag und Allerheiligen.
 
-## Kernfunktionen
-- **Interaktiver Reise- & Aktivitäten-Planer:** 40+ Reiseziele A–Z inkl. Schweizer Auto-Kurztrips (z. B. Südtirol, Slowenien, Piemont) und Hidden Gems (Färöer, Kirgisistan, Georgien, Azoren). Pro Ziel wählst du gewünschte Aktivitäten – Reisedauer, CHF-Budget (mit Komfort-Regler & Gruppengrösse 1–8 Pers.), OpenStreetMap-Karte und vorgefilterte Booking.com-/Airbnb-Links berechnen sich live.
-- **Privater Ferienplan & Grundbilanz:** Jahres-Budgetbilanz, Ferientage-Bilanz (inkl. Glarus-Feiertags-Ersparnis), monatliche Reise-Sparrate und 12-Monats-Übersicht.
-- **Einzelreise-Einladung („Hättest du Bock?“):** Teile nur **eine einzelne Reise** als Link (`#invite=...`) per WhatsApp. Freunde sehen weder deinen Jahresplan noch private Notizen, testen den Budget-Regler und melden zurück: **Bin dabei / Vielleicht / Eher nicht**.
-- **Trennung Benutzeransicht vs. Admin-Bereich:** Im öffentlichen Internet-Hosting sehen Besucher standardmässig nur die **Benutzeransicht** (Reise- & Budget-Finder + Brückentage + Einladungslinks). Deinen privaten Ferienplan schaltest du nur auf deinen eigenen Geräten mit `?admin=1` (oder dem Schalter im Header) frei – deine Daten bleiben lokal im Browser (`localStorage`) + JSON-Backup.
+## Architektur (Privatsphäre & Einfachheit)
+- **Keine öffentliche Konfigurations-Seite:** Wer die Basis-URL (`https://danschnei.github.io/ferienplaner/`) einfach aus dem Internet aufruft, sieht nur eine private Hinweis-Seite und kann nichts konfigurieren.
+- **Deine Admin-Konsole (`?admin=1` oder lokal):** Voller Zugriff auf alle 56 Reiseziele (12 europäische Städtetrips + 44 Länder-/Roadtrip-Ziele), grobe Kostenübersicht beim Erstellen, Brückentage-Optimierer (GL) und deinen privaten Jahresplan (`localStorage` + JSON-Backup).
+- **Geteilter Einladungs-Link (`#invite=...` — reine Umfrage-Ansicht):** Freunde sehen ausschliesslich die eine geteilte Reise:
+  - Alle Reisedetails (Zeitraum, Dauer, Route, geplante Aktivitäten, vorgemerkte Unterkünfte, Karte)
+  - Grobe Einschätzung, wie etwa was eingeplant ist (Anreise, Unterkunft, Vor Ort — ohne Konfigurations-Regler)
+  - **Direkter Kalender-Export (`.ics`)** zum Hinzufügen in Apple Kalender, Outlook oder Google Kalender
+  - Einfache Umfrage-Rückmeldung: **„Ja, ich bin dabei!“**, **„Ich habe noch Anpassungen“** (mit Schnell-Punkten & Wunschfeld) oder **„Leider nicht dabei“**
 
 ## Lokal starten
 
@@ -15,15 +18,8 @@ npm install
 npm run dev
 ```
 
-## Kostenlos im Internet hosten (0 CHF, keine Kreditkarte)
+## Live auf GitHub Pages
 
-### Option 1: Cloudflare Pages (am schnellsten)
-1. `npm run build` ausführen → erzeugt den Ordner `dist/`.
-2. Auf [dash.cloudflare.com](https://dash.cloudflare.com/) unter **Workers & Pages → Create → Pages → Upload assets** den Ordner `dist/` hochladen (oder das GitHub-Repo verbinden).
-3. Deine App ist sofort unter `https://...pages.dev` erreichbar:
-   - **Öffentliche Benutzeransicht für alle:** `https://deine-app.pages.dev/`
-   - **Dein privater Admin-/Planungsbereich (nur lokal in deinem Browser):** `https://deine-app.pages.dev/?admin=1`
-
-### Option 2: GitHub Pages (automatisch bei Push)
-1. Projekt in ein GitHub-Repository pushen (`main`-Branch).
-2. Unter **Settings → Pages → Source** auf **GitHub Actions** umstellen (`.github/workflows/deploy.yml` ist bereits enthalten).
+- **Basis-URL (privat / nur per Einladungs-Link):** https://danschnei.github.io/ferienplaner/
+- **Deine Admin-Konsole (einmal auf eigenem Gerät öffnen):** https://danschnei.github.io/ferienplaner/?admin=1
+- **Automatisches Deployment:** Jeder `git push` auf `main` löst automatisch `.github/workflows/deploy.yml` aus.

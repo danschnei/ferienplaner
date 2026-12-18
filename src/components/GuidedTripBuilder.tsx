@@ -12,11 +12,11 @@ import {
   Clock,
   SlidersHorizontal,
   Users,
-  Trash2,
-  Building2,
-  Sparkles,
   X,
 } from 'lucide-react';
+import { FlightFinderPanel } from './FlightFinderPanel';
+import { HotelFinderPanel } from './HotelFinderPanel';
+import type { SavedFlightOption } from '../domain/flightLinks';
 import {
   ActivityCategory,
   ActivityOption,
@@ -35,6 +35,8 @@ import {
   calculateRecommendedDuration,
   calculateTripBudget,
   formatChf,
+  formatRoughChf,
+  formatRoughRangeChf,
   getComfortLabel,
   getSeasonStatus,
 } from '../domain/budgetEngine';
@@ -52,7 +54,6 @@ import {
 interface GuidedTripBuilderProps {
   settings: AppSettings;
   destinations: Destination[];
-  isAdminMode: boolean;
   initialYear?: number;
   initialMonth?: number;
   onSaveTripToPlan: (trip: PlannedTrip, destName: string) => void;
@@ -91,7 +92,6 @@ function getOsmEmbedUrl(lat: number, lng: number, zoomDelta = 1.6): string {
 export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
   settings,
   destinations,
-  isAdminMode,
   initialYear,
   initialMonth,
   onSaveTripToPlan,
@@ -118,6 +118,7 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
   const [manualDaysOverride, setManualDaysOverride] = useState<number | null>(null);
   const [year, setYear] = useState<number>(initialYear ?? settings.years[0] ?? 2027);
   const [month, setMonth] = useState<number>(initialMonth ?? 5);
+  const [startDate, setStartDate] = useState<string>('');
   const [travelers, setTravelers] = useState<number>(settings.defaultTravelers);
   const [comfortLevel, setComfortLevel] = useState<number>(settings.defaultComfortLevel);
   // Independent non-proportional budget controls
@@ -132,13 +133,10 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
   const [newActDays, setNewActDays] = useState('1.5');
   const [newActCost, setNewActCost] = useState('60');
 
-  // Optional saved accommodations
+  // Optional saved accommodations & flights
   const [accommodations, setAccommodations] = useState<SavedAccommodation[]>([]);
   const [useSavedAccomPrice, setUseSavedAccomPrice] = useState(false);
-  const [accName, setAccName] = useState('');
-  const [accProvider, setAccProvider] = useState<'booking' | 'airbnb' | 'hotel'>('booking');
-  const [accPrice, setAccPrice] = useState('');
-  const [accUrl, setAccUrl] = useState('');
+  const [savedFlights, setSavedFlights] = useState<SavedFlightOption[]>([]);
 
   // Custom destination modal fields
   const [cName, setCName] = useState('');
@@ -339,6 +337,7 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
       year,
       month,
       days: activeDays,
+      startDate: startDate || undefined,
       travelers,
       comfortLevel,
       variantId,
@@ -355,6 +354,7 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
       selectedActivities: chosenActivities,
       pace,
       accommodations,
+      savedFlights,
       inviteMessage: `Hey! Hättest du Bock im ${MONTH_NAMES_DE[month - 1]} ${year} (${activeDays} Tage) mit nach ${selectedDest.name} zu kommen?`,
       rsvps: [],
     };
@@ -392,21 +392,9 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
     setNewActCost('60');
   };
 
-  const handleAddAccommodation = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!accName.trim() || !accPrice.trim()) return;
-    const item: SavedAccommodation = {
-      id: `acc-${Date.now()}`,
-      name: accName.trim(),
-      provider: accProvider,
-      pricePerNightChf: Math.max(10, Number(accPrice) || 100),
-      url: accUrl.trim(),
-    };
+  const handleAddAccommodation = (item: SavedAccommodation) => {
     setAccommodations((prev) => [...prev, item]);
     setUseSavedAccomPrice(true);
-    setAccName('');
-    setAccPrice('');
-    setAccUrl('');
   };
 
   const handleCreateCustomDest = (e: React.FormEvent) => {
@@ -1056,124 +1044,43 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
                 </div>
               </div>
             )}
-
-            {/* Pre-filtered Booking / Airbnb / Google Hotels Smart Links */}
-            <div className="mt-4 border-t border-[#F0EFEA] pt-4">
-              <p className="mb-2.5 text-xs text-[#57534E]">
-                Direkt vorgefiltert für <strong>{selectedDest.name}</strong> ({travelers} Pers.,{' '}
-                {MONTH_NAMES_DE[month - 1]} {year}, Richtwert ~
-                {formatChf(liveBudget?.recommendedNightlyRoomChf ?? 140)}/Nacht):
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={accomLinks.bookingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3 py-2 text-xs font-semibold text-[#18181B] hover:border-[#1B4332] hover:bg-white"
-                >
-                  <Building2 className="h-3.5 w-3.5 text-[#1B4332]" /> Booking.com
-                  <ExternalLink className="h-3 w-3 text-[#8A867E]" />
-                </a>
-                <a
-                  href={accomLinks.airbnbUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3 py-2 text-xs font-semibold text-[#18181B] hover:border-[#1B4332] hover:bg-white"
-                >
-                  Airbnb (max. {formatChf(liveBudget?.recommendedNightlyRoomChf ?? 140)}/N.)
-                  <ExternalLink className="h-3 w-3 text-[#8A867E]" />
-                </a>
-                <a
-                  href={accomLinks.googleHotelsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3 py-2 text-xs font-semibold text-[#18181B] hover:border-[#1B4332] hover:bg-white"
-                >
-                  Google Hotels
-                  <ExternalLink className="h-3 w-3 text-[#8A867E]" />
-                </a>
-              </div>
-
-              {/* Optional Saved Accommodations */}
-              <form
-                onSubmit={handleAddAccommodation}
-                className="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-[#FAF9F6] p-3 sm:grid-cols-12"
-              >
-                <input
-                  value={accName}
-                  onChange={(e) => setAccName(e.target.value)}
-                  placeholder="Gefundenes Hotel / Airbnb merken..."
-                  className="rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs sm:col-span-4"
-                />
-                <select
-                  value={accProvider}
-                  onChange={(e) =>
-                    setAccProvider(e.target.value as 'booking' | 'airbnb' | 'hotel')
-                  }
-                  className="rounded-lg border border-[#E6E4DD] bg-white px-2 py-1.5 text-xs sm:col-span-2"
-                >
-                  <option value="booking">Booking</option>
-                  <option value="airbnb">Airbnb</option>
-                  <option value="hotel">Hotel</option>
-                </select>
-                <input
-                  type="number"
-                  min={15}
-                  value={accPrice}
-                  onChange={(e) => setAccPrice(e.target.value)}
-                  placeholder="CHF/Nacht"
-                  className="rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs font-semibold sm:col-span-2"
-                />
-                <input
-                  value={accUrl}
-                  onChange={(e) => setAccUrl(e.target.value)}
-                  placeholder="Link (optional)"
-                  className="rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-xs sm:col-span-2"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#18181B] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1B4332] sm:col-span-2"
-                >
-                  Merken
-                </button>
-              </form>
-
-              {accommodations.length > 0 && (
-                <div className="mt-2.5 space-y-1.5">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#1B4332]">
-                    <input
-                      type="checkbox"
-                      checked={useSavedAccomPrice}
-                      onChange={(e) => setUseSavedAccomPrice(e.target.checked)}
-                      className="accent-[#1B4332]"
-                    />
-                    Gemerkten Preis/Nacht direkt ins Reisebudget einrechnen
-                  </label>
-                  {accommodations.map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-center justify-between rounded-lg border border-[#E6E4DD] bg-white px-3 py-1.5 text-xs"
-                    >
-                      <span className="font-medium text-[#18181B]">
-                        {a.name}{' '}
-                        <span className="uppercase text-[#8A867E]">({a.provider})</span> ·{' '}
-                        <strong>{formatChf(a.pricePerNightChf)}/Nacht</strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAccommodations((prev) => prev.filter((x) => x.id !== a.id))
-                        }
-                        className="text-[#8A867E] hover:text-rose-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </section>
+
+          {/* Google Flights & CH Route Selection */}
+          <FlightFinderPanel
+            destinationId={selectedDest.id}
+            destinationName={selectedDest.name}
+            year={year}
+            month={month}
+            days={activeDays}
+            startDate={startDate || undefined}
+            travelers={travelers}
+            estimatedFlightChf={liveBudget?.flight ?? selectedDest.baseCosts.flightPerPerson}
+            savedFlights={savedFlights}
+            onUpdateSavedFlights={setSavedFlights}
+            onApplyFlightPrice={(priceChf) => setManualFlightInput(String(priceChf))}
+          />
+
+          {/* Google Hotels / Google Travel / Booking / Airbnb Selection */}
+          <HotelFinderPanel
+            destinationName={selectedDest.name}
+            year={year}
+            month={month}
+            days={activeDays}
+            startDate={startDate || undefined}
+            travelers={travelers}
+            recommendedNightlyRoomChf={
+              liveBudget?.recommendedNightlyRoomChf ??
+              selectedDest.baseCosts.accommodationPerRoomPerNight
+            }
+            accommodations={accommodations}
+            useSavedAccomPrice={useSavedAccomPrice}
+            onToggleUseSavedPrice={setUseSavedAccomPrice}
+            onAddAccommodation={handleAddAccommodation}
+            onRemoveAccommodation={(id) =>
+              setAccommodations((prev) => prev.filter((x) => x.id !== id))
+            }
+          />
         </div>
 
         {/* RIGHT COLUMN: Sticky Live Duration & CHF Budget Summary */}
@@ -1271,6 +1178,26 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
               </div>
             </div>
 
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-[#6B6A66]">
+                Exaktes Startdatum (optional, für .ics-Kalenderdatei)
+              </label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStartDate(val);
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                    const [y, m] = val.split('-').map(Number);
+                    if (settings.years.includes(y)) setYear(y);
+                    if (m >= 1 && m <= 12) setMonth(m);
+                  }
+                }}
+                className="w-full rounded-xl border border-[#E6E4DD] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#18181B]"
+              />
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span
                 className={`font-semibold ${
@@ -1327,162 +1254,190 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
                 </div>
               </div>
 
-              {/* Separate Non-Proportional Budget Controls: Flight (2 tiers + manual), Accommodation, Food */}
-              <div className="space-y-3 rounded-xl bg-[#FAF9F6] p-3.5 ring-1 ring-[#ECEAE3]">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-[#18181B]">
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#1B4332]" />
-                    Budget individuell gewichten
+              {/* Simplified Rough Style Picker + Optional Collapsible Fine-Tuning */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#57534E]">Grober Reisestil</span>
+                  <span className="font-semibold text-[#1B4332]">
+                    {getComfortLabel(comfortLevel)}
                   </span>
-                  <span className="text-[10px] text-[#8A867E]">unabhängig einstellbar</span>
                 </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      ['Günstig', 20, 'cheap' as FlightTier],
+                      ['Mittel', 50, 'cheap' as FlightTier],
+                      ['Komfort', 80, 'expensive' as FlightTier],
+                    ] as const
+                  ).map(([label, lvl, tier]) => {
+                    const active = Math.abs(comfortLevel - lvl) <= 15;
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => {
+                          setComfortLevel(lvl);
+                          setAccommodationLevel(lvl);
+                          setFoodLevel(lvl);
+                          setFlightTier(tier);
+                          setManualFlightInput('');
+                        }}
+                        className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? 'bg-[#1B4332] text-white'
+                            : 'border border-[#E6E4DD] bg-white text-[#57534E] hover:border-[#1B4332]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-                {/* 1. Flight: Cheap vs Expensive (no artificial middle ground) + optional exact CHF */}
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#57534E]">
-                    <span>Flug / Anreise</span>
-                    <span className="tabular-nums text-[#18181B]">
-                      {liveBudget ? formatChf(liveBudget.flight) : ''}
-                    </span>
+              <details className="rounded-xl bg-[#FAF9F6] p-3 ring-1 ring-[#ECEAE3]">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-[#57534E]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-[#1B4332]" />
+                    Feintuning (Flug, Unterkunft, Essen — optional)
+                  </span>
+                  <span className="text-[10px] text-[#8A867E]">aufklappen</span>
+                </summary>
+
+                <div className="mt-3 space-y-3 border-t border-[#ECEAE3] pt-3">
+                  {/* 1. Flight: Cheap vs Expensive + optional CHF */}
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#57534E]">
+                      <span>Flug / Anreise</span>
+                      <span className="tabular-nums text-[#18181B]">
+                        {liveBudget ? formatRoughChf(liveBudget.flight) : ''}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-12 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFlightTier('cheap');
+                          setManualFlightInput('');
+                        }}
+                        className={`col-span-4 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                          !manualFlightInput && flightTier === 'cheap'
+                            ? 'bg-[#1B4332] text-white'
+                            : 'border border-[#E6E4DD] bg-white text-[#57534E]'
+                        }`}
+                      >
+                        Günstig / Deal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFlightTier('expensive');
+                          setManualFlightInput('');
+                        }}
+                        className={`col-span-4 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                          !manualFlightInput && flightTier === 'expensive'
+                            ? 'bg-[#18181B] text-white'
+                            : 'border border-[#E6E4DD] bg-white text-[#57534E]'
+                        }`}
+                      >
+                        Direkt / Teuer
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        step={50}
+                        value={manualFlightInput}
+                        onChange={(e) => setManualFlightInput(e.target.value)}
+                        placeholder="ca. CHF"
+                        className="col-span-4 rounded-lg border border-[#E6E4DD] bg-white px-2 py-1 text-[11px] font-semibold text-[#18181B] focus:border-[#1B4332] focus:outline-none"
+                      />
+                    </div>
                   </div>
-                  <div className="grid grid-cols-12 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFlightTier('cheap');
-                        setManualFlightInput('');
-                      }}
-                      className={`col-span-4 rounded-lg py-1.5 text-[11px] font-semibold transition ${
-                        !manualFlightInput && flightTier === 'cheap'
-                          ? 'bg-[#1B4332] text-white'
-                          : 'border border-[#E6E4DD] bg-white text-[#57534E]'
-                      }`}
-                    >
-                      Günstig / Deal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFlightTier('expensive');
-                        setManualFlightInput('');
-                      }}
-                      className={`col-span-4 rounded-lg py-1.5 text-[11px] font-semibold transition ${
-                        !manualFlightInput && flightTier === 'expensive'
-                          ? 'bg-[#18181B] text-white'
-                          : 'border border-[#E6E4DD] bg-white text-[#57534E]'
-                      }`}
-                    >
-                      Direkt / Teuer
-                    </button>
+
+                  {/* 2. Accommodation */}
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#57534E]">
+                      <span>Unterkunft</span>
+                      <span className="text-[#1B4332]">{getComfortLabel(accommodationLevel)}</span>
+                    </div>
                     <input
-                      type="number"
+                      type="range"
                       min={0}
-                      step={20}
-                      value={manualFlightInput}
-                      onChange={(e) => setManualFlightInput(e.target.value)}
-                      placeholder="Eigener CHF"
-                      className="col-span-4 rounded-lg border border-[#E6E4DD] bg-white px-2 py-1 text-[11px] font-semibold text-[#18181B] focus:border-[#1B4332] focus:outline-none"
+                      max={100}
+                      step={5}
+                      value={accommodationLevel}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setAccommodationLevel(v);
+                        setComfortLevel(Math.round((v + foodLevel) / 2));
+                      }}
+                      className="editorial-slider w-full"
+                      aria-label="Unterkunft-Niveau"
+                    />
+                  </div>
+
+                  {/* 3. Food */}
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#57534E]">
+                      <span>Essen & Genuss</span>
+                      <span className="text-[#1B4332]">
+                        {foodLevel <= 25
+                          ? 'Sparsam'
+                          : foodLevel <= 65
+                          ? 'Gemischt'
+                          : 'Restaurants & Genuss'}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={foodLevel}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setFoodLevel(v);
+                        setComfortLevel(Math.round((accommodationLevel + v) / 2));
+                      }}
+                      className="editorial-slider w-full"
+                      aria-label="Essen-Niveau"
                     />
                   </div>
                 </div>
-
-                {/* 2. Accommodation independent slider */}
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#57534E]">
-                    <span>Unterkunft</span>
-                    <span className="text-[#1B4332]">
-                      {getComfortLabel(accommodationLevel)} ({accommodationLevel}%)
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={accommodationLevel}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      setAccommodationLevel(v);
-                      setComfortLevel(Math.round((v + foodLevel) / 2));
-                    }}
-                    className="editorial-slider w-full"
-                    aria-label="Unterkunft-Niveau"
-                  />
-                  <div className="mt-0.5 flex justify-between text-[10px] text-[#8A867E]">
-                    <span>Hostel / Einfach</span>
-                    <span>Solide</span>
-                    <span>Boutique / Luxus</span>
-                  </div>
-                </div>
-
-                {/* 3. Food independent slider */}
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#57534E]">
-                    <span>Essen & Genuss</span>
-                    <span className="text-[#1B4332]">
-                      {foodLevel <= 25
-                        ? 'Streetfood / Selbstversorger'
-                        : foodLevel <= 65
-                        ? 'Gemischt'
-                        : 'Restaurants & Genuss'}{' '}
-                      ({foodLevel}%)
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={foodLevel}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      setFoodLevel(v);
-                      setComfortLevel(Math.round((accommodationLevel + v) / 2));
-                    }}
-                    className="editorial-slider w-full"
-                    aria-label="Essen-Niveau"
-                  />
-                  <div className="mt-0.5 flex justify-between text-[10px] text-[#8A867E]">
-                    <span>Sparsam</span>
-                    <span>Gemischt</span>
-                    <span>Schlemmen</span>
-                  </div>
-                </div>
-              </div>
+              </details>
             </div>
 
-            {/* Live Budget Breakdown */}
+            {/* Rough Budget Overview */}
             {liveBudget && (
               <div className="border-t border-[#F0EFEA] pt-4">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#6B6A66]">
-                    Geschätztes Budget p. P.
-                  </span>
-                  <span className="tabular-nums text-2xl font-extrabold text-[#1B4332]">
-                    {formatChf(liveBudget.totalPerPerson)}
-                  </span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#6B6A66]">
+                  Grobe Übersicht p. P.
+                </span>
+                <div className="mt-1 tabular-nums text-2xl font-extrabold text-[#1B4332]">
+                  {formatRoughRangeChf(liveBudget.totalPerPerson)}
                 </div>
-                <div className="mt-0.5 flex justify-between text-[11px] text-[#8A867E]">
-                  <span>Gruppe total ({travelers} Pers.): {formatChf(liveBudget.totalGroup)}</span>
+                <div className="mt-0.5 text-[11px] text-[#8A867E]">
+                  Gruppe ({travelers} Pers.): {formatRoughChf(liveBudget.totalGroup)}
                   {compareBudgets && (
-                    <span>
-                      1 P: {formatChf(compareBudgets.solo)} · 4 P: {formatChf(compareBudgets.group4)}
+                    <span className="ml-1.5">
+                      · Solo {formatRoughChf(compareBudgets.solo)}
                     </span>
                   )}
                 </div>
 
                 <div className="mt-3 space-y-1.5 text-xs">
                   {[
-                    ['Anreise / Flug ab CH', liveBudget.flight],
+                    ['Anreise / Flug', liveBudget.flight],
                     ['Unterkunft', liveBudget.accommodation],
-                    ['Transport / Mietwagen', liveBudget.transport],
-                    ['Verpflegung', liveBudget.food],
-                    [`Aktivitäten (${chosenActivities.length} gewählt)`, liveBudget.activities],
+                    [
+                      'Vor Ort (Essen, Transport & Aktivitäten)',
+                      liveBudget.transport + liveBudget.food + liveBudget.activities,
+                    ],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="flex justify-between text-[#57534E]">
                       <span>{label}</span>
                       <span className="tabular-nums font-semibold text-[#18181B]">
-                        {formatChf(Number(val))}
+                        {formatRoughChf(Number(val))}
                       </span>
                     </div>
                   ))}
@@ -1492,39 +1447,28 @@ export const GuidedTripBuilder: React.FC<GuidedTripBuilderProps> = ({
 
             {/* Primary Actions */}
             <div className="space-y-2 border-t border-[#F0EFEA] pt-4">
-              {isAdminMode && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const draft = buildDraftTrip();
-                    if (draft) onSaveTripToPlan(draft, selectedDest.name);
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#143326]"
-                >
-                  <CalendarPlus className="h-4 w-4" />
-                  Privat in Ferienplan {year} speichern
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const draft = buildDraftTrip();
+                  if (draft) onSaveTripToPlan(draft, selectedDest.name);
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#143326]"
+              >
+                <CalendarPlus className="h-4 w-4" />
+                In Ferienplan {year} speichern
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   const draft = buildDraftTrip();
                   if (draft) onCreateInviteFromDraft(draft, selectedDest);
                 }}
-                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                  isAdminMode
-                    ? 'border border-[#D8D5CC] bg-white text-[#18181B] hover:border-[#1B4332]'
-                    : 'bg-[#1B4332] text-white hover:bg-[#143326]'
-                }`}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#D8D5CC] bg-white px-4 py-2.5 text-sm font-semibold text-[#18181B] transition hover:border-[#1B4332]"
               >
                 <Send className="h-4 w-4" />
-                Freunde fragen: „Hättest du Bock?“
+                Einladungs-Link für Freunde teilen
               </button>
-              {!isAdminMode && (
-                <p className="flex items-center justify-center gap-1 pt-1 text-[11px] text-[#8A867E]">
-                  <Sparkles className="h-3 w-3" /> Öffentliche Benutzeransicht · Private Jahresplanung nur im Admin-Bereich
-                </p>
-              )}
             </div>
           </div>
         </div>

@@ -1,3 +1,6 @@
+import type { SavedFlightOption } from './domain/flightLinks';
+export type { SavedFlightOption };
+
 export type DurationCategory = 'short' | 'medium' | 'long';
 export type TripType = 'city' | 'country';
 export type FlightTier = 'cheap' | 'expensive';
@@ -139,6 +142,7 @@ export interface TripRsvpResponse {
   maxBudgetChf: number | null;
   preferredComfort: number;
   favoriteActivities: string[];
+  adjustmentTopics?: string[];
   comment: string;
   submittedAt: string;
 }
@@ -151,6 +155,7 @@ export interface SingleTripInvitePayload {
   year: number;
   month: number;
   days: number;
+  startDate?: string;
   travelers: number;
   comfortLevel: number;
   destination: {
@@ -179,6 +184,7 @@ export interface SingleTripInvitePayload {
     extraCostChf: number;
   }[];
   accommodations?: SavedAccommodation[];
+  savedFlights?: SavedFlightOption[];
 }
 
 export interface PlannedTrip {
@@ -187,6 +193,7 @@ export interface PlannedTrip {
   year: number;
   month: number; // 1..12
   days: number;
+  startDate?: string; // optional YYYY-MM-DD for exact ICS export
   travelers: number; // 1..8
   comfortLevel: number; // 0..100
   variantId?: string;
@@ -196,6 +203,7 @@ export interface PlannedTrip {
   selectedActivities?: ActivityOption[];
   pace?: TravelPace;
   accommodations?: SavedAccommodation[];
+  savedFlights?: SavedFlightOption[];
   inviteMessage?: string;
   rsvps?: TripRsvpResponse[];
 }

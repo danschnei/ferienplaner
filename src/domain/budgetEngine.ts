@@ -260,6 +260,31 @@ export function formatChf(amount: number): string {
 }
 
 /**
+ * Rounds an amount to a calm, rough estimate (nearest 50 CHF below 1'000, nearest 100 CHF above).
+ */
+export function roundRoughChf(amount: number): number {
+  if (amount <= 0) return 0;
+  if (amount < 250) return Math.max(50, Math.round(amount / 50) * 50);
+  if (amount < 1000) return Math.round(amount / 50) * 50;
+  return Math.round(amount / 100) * 100;
+}
+
+export function formatRoughChf(amount: number): string {
+  const rough = roundRoughChf(amount);
+  const formatted = rough.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+  return `ca. ${formatted} CHF`;
+}
+
+export function formatRoughRangeChf(amount: number): string {
+  if (amount <= 0) return 'ca. 0 CHF';
+  const step = amount < 1000 ? 50 : 100;
+  const low = Math.max(step, Math.floor((amount * 0.9) / step) * step);
+  const high = Math.max(low + step, Math.ceil((amount * 1.1) / step) * step);
+  const fmt = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+  return `ca. ${fmt(low)} – ${fmt(high)} CHF`;
+}
+
+/**
  * Generates zero-cost smart search deep links for Booking.com, Airbnb, and Google Hotels/Maps.
  */
 export function buildAccommodationLinks(params: {
